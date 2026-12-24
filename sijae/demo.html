@@ -532,6 +532,7 @@ table.t.pt-t tr.flash td{animation:ptf 2.4s ease-out}@keyframes ptf{0%,40%{backg
 .id-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.id-row small{display:block;color:var(--sub);margin-top:3px}.id-row.off b{color:var(--sub)}.id-b{display:flex;gap:6px;flex-wrap:wrap}
 .pt-whoP{margin-top:12px}.pt-whoP .pt-chips button.on{background:#111;color:#fff;border-color:#111}
 .pt-ms{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;margin-top:8px}.pt-ms th{font-weight:600;color:var(--sub);text-align:right;padding:6px 4px;font-size:12.5px}.pt-ms td{text-align:right;padding:9px 4px;border-top:1px solid var(--line)}.pt-ms th:first-child,.pt-ms td:first-child{text-align:left}.pt-ms tr[data-m]{cursor:pointer}.pt-ms tr.on td{font-weight:700}
+.pt-sure{background:#f7f7f9;border-radius:14px;padding:16px;line-height:1.6;font-size:15px}.pt-sure b{display:block;font-size:30px;line-height:1.3;font-variant-numeric:tabular-nums}.pt-sure small{color:var(--sub)}
 </style></head>
 <body><div id="app"><div style="padding:40vh 0;text-align:center;color:#77777f">불러오는 중…</div></div>
 <script src="firebase-config.js"></script>
@@ -843,6 +844,8 @@ const Petty={docs:null,flash:null,day:null,
     this.fab(can&&ym<=cur);},
   fab(on){const f=$('#floats');if(!f)return;if(!on){f.innerHTML='';return;}if($('#ptAdd',f))return;f.innerHTML='<button class="btn acc fab" id="ptAdd">＋ 시재 적기</button>';$('#ptAdd',f).onclick=()=>this.form(null,null);},
   floats(){const ok=this.docs&&this.first(this.docs);this.fab(!!ok&&'petty_'+this.ym>=ok&&this.can()&&this.ym<=ymOf(today()));},
+  // 마켓용: 저장 전에 금액을 크게 보여 주고 한 번 확인
+  sure(x){return new Promise(res=>modal(`<h2>이대로 저장할까요?</h2><div class="pt-sure"><div>${esc(fmtDate(x.d))}</div><div>${esc(x.desc)}</div><b class="${x.t==='in'?'pin':''}">${x.t==='in'?'+':'−'}${won(x.v)}원</b><small>${x.t==='in'?'들어온 돈':'나간 돈'} ${won(x.v)}원, 적고 나면 남는 시재 ${won(x.e)}원<br>적는 사람: ${esc(x.by)}</small></div>${x.warn.map(w=>`<div class="pt-al bad">${esc(w)}</div>`).join('')}<p class="muted" style="margin:12px 0 0">저장하면 관리자만 고칠 수 있어요.</p><div class="row"><button class="btn ghost" id="cN" style="margin-right:auto">다시 보기</button><button class="btn acc" id="cY" style="min-width:130px;padding:14px 22px;font-size:16px">맞아요, 저장</button></div>`,(m,close)=>{$('#cN',m).onclick=()=>{close();res(false);};$('#cY',m).onclick=()=>{close();res(true);};}));},
   log(kind,ref,before,after,note){return{path:'sijae_log/'+rid()+rid(),data:{kind,ref,before:before||null,after:after||null,note:note||'',uid:DB.me.uid,byName:DB.me.name}};},
   async setBook(patch,note){const before={};Object.keys(patch).forEach(k=>before[k]=BOOK[k]??null);await DB.impl.batch([{path:'sijae_meta/book',data:patch,merge:true},this.log('설정',note,before,patch,note)]);},
   // 새 줄은 추가만, 있던 줄은 고치기 전과 후를 이력에 함께 남긴다
@@ -883,7 +886,7 @@ const Petty={docs:null,flash:null,day:null,
         busy=true;try{
           const sq=x=>String(x||'').replace(/\s/g,'');const dup=this.rowsOf(this.docs['petty_'+ym]).find(x=>x.id!==r.id&&x.d===d&&x.t===t&&sq(x.desc)===sq(desc)&&num(x.amt)===v);
           const e=end(),neg=e<0&&e<this.now(),past=isNew&&ym<ymOf(today());
-          if(!DB.admin()){if(!(await confirmBox(`${fmtDate(d)}\n${desc}\n${t==='in'?'들어온 돈':'나간 돈'} ${won(v)}원\n\n적고 나면 남는 시재 ${won(e)}원${dup?'\n\n같은 날 똑같은 내용이 이미 있어요. 두 번 적는 것이 아닌지 봐 주세요.':''}${past?`\n\n${+ym.slice(5)}월은 지난 달이에요. 날짜가 맞나요?`:''}${neg?'\n\n시재가 0원보다 적어져요. 금액이 맞나요?':''}\n\n저장하면 관리자만 고칠 수 있어요.`,'맞아요, 저장')))return;}
+          if(!DB.admin()){if(!(await this.sure({d,desc,t,v,e,by:DB.who(),warn:[dup?'같은 날 똑같은 내용이 이미 있어요. 두 번 적는 것이 아닌지 봐 주세요.':'',past?`${+ym.slice(5)}월은 지난 달이에요. 날짜가 맞나요?`:'',neg?'시재가 0원보다 적어져요. 금액이 맞나요?':''].filter(Boolean)})))return;}
           else{if(dup&&!(await confirmBox(`${fmtDate(d)}에 똑같은 내용이 이미 있어요.\n${dup.desc} ${won(v)}원${dup.by?`, ${dup.by} 님이 적음`:''}\n\n한 번 더 적을까요?`,'한 번 더 적기')))return;if(neg&&!(await confirmBox(`적고 나면 시재가 0원보다 적어져요. (${won(e)}원)\n금액이 맞나요?`,'네, 맞아요')))return;}
           if(!isNew&&r.d===d&&(r.t==='in')===(t==='in')&&r.desc===desc&&num(r.amt)===v){close();return;}
           if(!isNew&&!live()){close();toast('그사이 다른 사람이 이 줄을 바꿨어요. 다시 확인해 주세요.',4000);return;}
