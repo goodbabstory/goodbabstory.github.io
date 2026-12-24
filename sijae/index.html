@@ -635,7 +635,7 @@ html[data-theme=mono] .id-ps span:not(.no){background:var(--t2);border:0}html[da
 <script src="firebase-config.js"></script>
 <script>
 // 꽃밥마켓 시재 장부. 기록과 로그인 계정은 꽃밥워크와 같은 곳(Firebase flowerrice)을 씁니다.
-const APP_VER='2.4'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
+const APP_VER='2.5'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
 const DEMO=/[?&]demo\b/.test(location.search); // 체험판 (?demo): 진짜 기록과 이어지지 않고, 새로고침하면 처음으로 돌아가요
 const isPhone=()=>Math.min(innerWidth,(window.screen&&screen.width)||innerWidth)<=700; // 넓은 표가 그려지는 순간 innerWidth가 잠깐 커지는 기기가 있어 화면 크기도 함께 본다
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -673,7 +673,7 @@ const nameKey=n=>[...new TextEncoder().encode(String(n).normalize('NFC').trim().
 // 저장하는 곳 (모두 시재 장부에서만 씀)
 // sijae_users/{uid}={name,role:'admin'|'market',active} / sijae_login/{이름}={email,ver}
 // sijae_meta/book={from,open,low,people} / sijae_rows/{id}={d,t,desc,amt,by,uid,o,eb,et,_del,at,lg(마지막 이력)} / sijae_checks/{id}={d,ts,cnt,book,memo,by,uid,_del,at}
-// sijae_log/{id}: 고치거나 지운 것의 전과 후. 마켓용 아이디는 새 줄 추가와 오늘 자기가 적은 줄 고치기만 되고, 지난 줄 고치기와 지우기는 규칙에서도 막혀 있음
+// sijae_log/{id}: 고치거나 지운 것의 전과 후. 마켓용 아이디는 새 줄 추가와 날짜가 이번 달인 줄 고치기만 되고, 지난달까지의 줄 고치기와 지우기는 규칙에서도 막혀 있음
 const DB={me:null,person:null,impl:null,
   async init(){this.impl=DEMO?MEM:FB;await this.impl.init();},
   admin(){return !!this.me&&this.me.role==='admin';},
@@ -694,7 +694,7 @@ const MEM={docs:{},ls:[],cb:null,booted(){return Promise.resolve(true);},
   watchDoc(p,cb){return this.sub(()=>cb(clone(this.docs[p])));},
   watchColl(c,cb){return this.sub(()=>{const m={};for(const k in this.docs)if(k.startsWith(c+'/'))m[k.slice(c.length+1)]=clone(this.docs[k]);cb(m);});},
   async batch(ops){ // 규칙과 같은 제한
-    const ok=o=>{const x=this.docs[o.path];if(/^sijae_log\//.test(o.path))return !x&&ops.some(q=>q.data.lg===o.path.slice(10));if(!/^sijae_(rows|checks)\//.test(o.path))return false;if(!x)return true;return /rows/.test(o.path)&&x.uid===DB.me.uid&&!x._del&&!o.data._del&&ymd(new Date(x.at||0))===today()&&!!o.data.lg;};if(!DB.admin()&&!ops.every(ok)){const e=new Error('권한 없음');e.code='permission-denied';throw e;}
+    const ok=o=>{const x=this.docs[o.path];if(/^sijae_log\//.test(o.path))return !x&&ops.some(q=>q.data.lg===o.path.slice(10));if(!/^sijae_(rows|checks)\//.test(o.path))return false;if(!x)return true;return /rows/.test(o.path)&&!x._del&&!o.data._del&&ymOf(x.d)===ymOf(today())&&ymOf({...x,...o.data}.d)===ymOf(today())&&!!o.data.lg;};if(!DB.admin()&&!ops.every(ok)){const e=new Error('권한 없음');e.code='permission-denied';throw e;}
     ops.forEach(o=>{this.docs[o.path]=o.merge?{...(this.docs[o.path]||{}),...clone(o.data)}:clone(o.data);if(/^sijae_(log|rows|checks)\//.test(o.path)&&!o.merge)this.docs[o.path].at=Date.now();});this.fire();},
   async logs(){return Object.entries(this.docs).filter(([k])=>k.startsWith('sijae_log/')).map(([k,v])=>({id:k.slice(10),...v})).sort((a,b)=>b.at-a.at);},
   async createUser(name,pw){this.docs['sijae_users/'+rid()]={name,role:'market',active:true,createdAt:Date.now(),_pw:pw};this.fire();},
@@ -812,7 +812,7 @@ const Ids={
   list(){return Object.entries(USERS).filter(([,u])=>u&&!u.gone).map(([uid,u])=>({uid,...u})).sort((a,b)=>(a.role==='admin'?0:1)-(b.role==='admin'?0:1)||a.name.localeCompare(b.name,'ko'));},
   draw(){const b=$('#idBody');if(!b)return;const us=this.list(),ps=BOOK.people||[],keep=$('#idP',b)?$('#idP',b).value:'';
     b.innerHTML=`<div class="card"><p class="muted" style="margin:0 0 12px">여기서 만든 아이디는 시재 장부에서만 쓸 수 있어요. 꽃밥워크 아이디와는 별개예요.</p>
-      ${us.map(u=>`<div class="id-row ${u.active?'':'off'}"><div><b>${esc(u.name)}</b> <span class="tag ${u.role==='admin'?'a':'r'}">${ROLE_L[u.role]}</span>${u.active?'':' <span class="tag">사용 중지</span>'}<small>${u.role==='admin'?'보기, 적기, 고치기, 지우기, 아이디 관리':'지난 기록까지 보기, 새로 적기, 오늘 적은 줄 고치기'}</small></div>${u.role==='admin'?'':`<div class="id-b"><button class="btn ghost sm" data-pw="${u.uid}">비밀번호 새로 정하기</button><button class="btn ghost sm" data-ac="${u.uid}">${u.active?'사용 중지':'다시 사용'}</button></div>`}</div>`).join('')}
+      ${us.map(u=>`<div class="id-row ${u.active?'':'off'}"><div><b>${esc(u.name)}</b> <span class="tag ${u.role==='admin'?'a':'r'}">${ROLE_L[u.role]}</span>${u.active?'':' <span class="tag">사용 중지</span>'}<small>${u.role==='admin'?'보기, 적기, 고치기, 지우기, 아이디 관리':'지난 기록까지 보기, 새로 적기, 이번 달 기록 고치기'}</small></div>${u.role==='admin'?'':`<div class="id-b"><button class="btn ghost sm" data-pw="${u.uid}">비밀번호 새로 정하기</button><button class="btn ghost sm" data-ac="${u.uid}">${u.active?'사용 중지':'다시 사용'}</button></div>`}</div>`).join('')}
       <button class="btn acc" id="idAdd" style="margin-top:14px">＋ 마켓용 아이디 만들기</button></div>
       <div class="card"><h3 style="margin:0 0 4px">적는 사람</h3><p class="muted" style="margin:0 0 12px">마켓 컴퓨터에서 적을 때 이 가운데서 골라요. 목록에서 지워도 지난 기록의 이름은 그대로 남아요.</p>
       <div class="id-ps">${ps.map((p,i)=>`<span>${esc(p)}<button type="button" data-pd="${i}" aria-label="${esc(p)} 지우기" title="지우기">✕</button></span>`).join('')||'<span class="no">아직 없어요. 비워 두면 아이디 이름으로 남아요.</span>'}</div>
@@ -935,7 +935,7 @@ const Petty={docs:null,flash:null,day:null,
         ${can&&ym<=cur?(this.E&&this.E.isNew?this.edHtml(this.E):`<tr class="addr"><td colspan="5"><button type="button" class="pt-add" id="ptAdd">＋ 새 줄 추가</button></td></tr>`):''}
         ${(L=>this.desc1?L.reverse():L)([`<tr class="carry"><td></td><td class="ds">${esc(carryLabel)}${c.manual&&first!=='petty_'+ym?` <small>직접 맞춤${gap?`. 계산한 금액 ${won(c.auto)}, 차이 ${gap>0?'+':'−'}${won(Math.abs(gap))}`:''}</small>`:''}</td><td></td><td class="n">${won(c.carry)}</td><td class="pc">${canCarry?this.pen('id="ptCarry"','시작 금액 고치기'):''}</td></tr>`,...c.rows.map(r=>this.E&&!this.E.isNew&&this.E.id===r.id?this.edHtml(this.E):`<tr data-r="${esc(r.id)}" class="${r.d===td?'todayrow':''} ${r.id===this.flash?'flash':''}"><td class="d wk${dowOf(r.d)}">${this.md(r.d)}<small>${DOW[dowOf(r.d)]}</small></td><td class="ds">${esc(r.desc||'')}</td><td class="n ${r.t==='in'?'pin':''}">${this.amt(r)}</td><td class="n rn ${r.run<0?'neg':''}">${won(r.run)}</td><td class="pc">${this.mine(r)?this.pen(`data-pen="${esc(r.id)}"`,`${this.md(r.d)} ${esc(r.desc||'')} 고치기`):''}</td></tr>`)]).join('')}
         ${c.rows.length?'':`<tr><td colspan="5" class="muted" style="text-align:center;padding:22px">${ym>cur?'아직 오지 않은 달이에요.':'이 달에 적은 것이 없어요.'}</td></tr>`}</tbody></table></div>
-      ${c.rows.length?`<div class="muted pt-tip">${ed?'고치거나 지우려면 오른쪽 끝 연필을 누르세요.':'오늘 적은 줄은 오른쪽 끝 연필로 고칠 수 있어요. 지난 줄을 고치거나 지울 때는 관리자에게 알려 주세요.'}</div>`:''}
+      ${c.rows.length?`<div class="muted pt-tip">${ed?'고치거나 지우려면 오른쪽 끝 연필을 누르세요.':ym===cur?'이번 달 기록은 오른쪽 끝 연필로 고칠 수 있어요. 지울 때는 관리자에게 알려 주세요.':'지난달까지의 기록은 관리자만 고칠 수 있어요.'}</div>`:''}
       ${catL.length||c.checks.length?`<details class="card pt-more" ${this.open?'open':''}><summary>내용별 합계와 현금 확인 기록</summary>
         ${catL.map(x=>`<div class="pt-row"><span>${esc(x.desc||'(내용 없음)')} <small>${x.n}번</small></span><b class="${x.t==='in'?'pin':''}">${x.t==='in'?'+':'−'}${won(x.s)}</b></div>`).join('')}
         ${c.checks.length?`<div class="pt-sub">현금 확인</div>${c.checks.map(x=>`<div class="pt-row"><span>${this.md(x.d)} <small>${esc(x.by||'')}</small>${x.memo?`<br><small>${esc(x.memo)}</small>`:''}</span><b class="${num(x.cnt)===num(x.book)?'':'neg'}">${won(x.cnt)}원 <small>${this.diffTxt(x)}</small></b></div>`).join('')}`:''}</details>`:''}
@@ -969,8 +969,8 @@ const Petty={docs:null,flash:null,day:null,
     if(m<1||m>12||d<1)return'';if(!y){y=+td.slice(0,4);if(`${y}-${pad(m)}-${pad(d)}`>td&&m>+td.slice(5,7))y--;}const k=`${y}-${pad(m)}`;return d<=daysIn(k)?`${k}-${pad(d)}`:'';},
   dirty(E=this.E){if(!E)return false;return E.isNew?!!(E.desc.trim()||E.v):!(E.t===(E.row.t==='in'?'in':'out')&&E.desc===E.row.desc&&E.v===num(E.row.amt)&&this.readD(E.ds)===E.row.d);},
   hint(x,bad){const e=$('#edE',this.v);if(e){e.textContent=x||(isPhone()?'':'엔터나 탭: 다음 칸, 금액에서 엔터: 저장, Esc: 닫기');e.className='ed-e'+(x&&bad!==0?' bad':'');}else if(x)toast(x,3500);},
-  // 고칠 수 있는 줄: 관리자는 모두, 마켓용은 이 아이디로 오늘 적은 줄만 (서버에 적힌 시각 기준, 규칙에서도 막는다)
-  mine(r){if(this.edit())return true;const a=r&&r.at,t=a&&a.toMillis?a.toMillis():num(a);return !!DB.me&&!!r&&r.uid===DB.me.uid&&!!t&&ymd(new Date(t))===today();},
+  // 고칠 수 있는 줄: 관리자는 모두, 마켓용은 날짜가 이번 달인 줄 (누가 적었든. 지난달까지는 관리자만, 규칙에서도 막는다)
+  mine(r){return this.edit()||(!!DB.me&&!!r&&ymOf(r.d)===ymOf(today()));},
   blank(d){return{id:rid(),isNew:true,t:'out',desc:'',v:0,ds:d?this.md(d):this.ym===ymOf(today())?this.md(today()):'',o:Date.now()};},
   // 적던 것이 있으면 먼저 끝내게 한다
   held(){if(!this.dirty())return false;this.hint(this.E.isNew?'적던 줄을 먼저 저장하거나 취소해 주세요.':'고치던 줄을 먼저 저장하거나 취소해 주세요.');this.foc(this.E.isNew?2:1);return true;},
@@ -1031,10 +1031,10 @@ const Petty={docs:null,flash:null,day:null,
     const isNew=E.isNew,d=this.readD(E.ds),desc=E.desc.trim().replace(/\s+/g,' '),v=E.v,t=E.t,from=this.from(),r=E.row;const bad=(x,i)=>{if(i!=null)this.foc(i);this.hint(x);};
     if(!d)return bad('날짜는 12/24처럼 적어 주세요.',0);if(d>today())return bad('날짜는 오늘까지만 적을 수 있어요.',0);if(d<from)return bad(`앱 장부는 ${this.md(from)}부터예요. 그 전 것은 처음 잔액에 이미 들어 있어요.`,0);if(!desc)return bad('어디에 쓴 돈인지 내용을 적어 주세요.',1);if(!v)return bad('금액을 적어 주세요.',2);
     if(!isNew&&ymOf(d)!==ymOf(r.d))return bad('다른 달로는 옮길 수 없어요. 그 달에 새로 적어 주세요.',0);if(isNew&&!DB.who()){bad('적는 사람을 골라 주세요.');const p=$('#edH [data-p]',this.v);if(p)p.focus();return;}
-    if(!isNew&&!this.dirty())return this.close();if(!isNew&&!this.mine(r)){this.close();return toast('날이 바뀌어서 이제 관리자만 고칠 수 있어요.',4000);}if(!isNew&&!this.same(r))return this.gone();
+    if(!isNew&&!this.dirty())return this.close();if(!isNew&&!this.mine(r)){this.close();return toast('달이 바뀌어서 이제 관리자만 고칠 수 있어요.',4000);}if(!isNew&&!this.same(r))return this.gone();
     const ym=ymOf(d),sq=x=>String(x||'').replace(/\s/g,''),was=this.now();const dup=this.rowsOf(this.docs['petty_'+ym]).find(x=>x.id!==E.id&&x.d===d&&(x.t==='in')===(t==='in')&&sq(x.desc)===sq(desc)&&num(x.amt)===v);
     E.busy=true;const slow=setTimeout(()=>toast('아직 저장하는 중이에요. 인터넷 연결을 확인하고 이 화면을 닫지 마세요.',6000),6000);
-    const eb=DB.who()||(r&&r.by)||DB.me.name;
+    const eb=DB.who()||(r&&r.uid===DB.me.uid&&r.by)||DB.me.name;
     try{await this.save(ym,{['rows/'+E.id]:isNew?{d,t,desc,amt:v,by:DB.who(),o:Date.now(),eb:null,et:null,_del:false}:{d,t,desc,amt:v,by:r.by||null,o:r.o||0,eb,et:Date.now(),_del:false}});
       // 저장은 바로 하고, 살펴볼 것이 있으면 저장한 뒤에 알려 준다
       const e=this.now(),w=dup?' 같은 날 똑같은 내용이 하나 더 있어요. 두 번 적은 것인지 봐 주세요.':e<0&&e<was?' 시재가 0원보다 적어졌어요. 금액이 맞는지 봐 주세요.':'';
