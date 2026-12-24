@@ -635,7 +635,7 @@ html[data-theme=mono] .id-ps span:not(.no){background:var(--t2);border:0}html[da
 <script src="firebase-config.js"></script>
 <script>
 // 꽃밥마켓 시재 장부. 기록과 로그인 계정은 꽃밥워크와 같은 곳(Firebase flowerrice)을 씁니다.
-const APP_VER='2.3'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
+const APP_VER='2.4'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
 const DEMO=/[?&]demo\b/.test(location.search); // 체험판 (?demo): 진짜 기록과 이어지지 않고, 새로고침하면 처음으로 돌아가요
 const isPhone=()=>Math.min(innerWidth,(window.screen&&screen.width)||innerWidth)<=700; // 넓은 표가 그려지는 순간 innerWidth가 잠깐 커지는 기기가 있어 화면 크기도 함께 본다
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -930,7 +930,7 @@ const Petty={docs:null,flash:null,day:null,
         <div class="pt-sums"><div><span>${esc(carryLabel)}</span><b>${won(c.carry)}</b></div><div><span>들어온 돈</span><b class="pin">${c.tin?'+'+won(c.tin):'0'}</b></div><div><span>나간 돈</span><b>${c.tout?'−'+won(c.tout):'0'}</b></div></div>
         ${isCur?`<div class="pt-line">${tOut.length?`오늘 ${tOut.length}건, ${won(tOut.reduce((a,r)=>a+num(r.amt),0))}원 썼어요.`:tr.length?`오늘 ${tr.length}건 적었어요.`:'오늘은 아직 적은 것이 없어요.'} ${lc?`<span class="${num(lc.cnt)===num(lc.book)?'':'df'}">${this.md(lc.d)} 현금 확인: 셀 때 ${this.diffTxt(lc)}</span>`:''}</div>`:''}
         ${alerts.map(([k,t])=>`<div class="pt-al ${k}">${esc(t)}</div>`).join('')}</div>
-      ${isCur&&can?`<div class="pt-quick"><span class="pt-l">자주 쓰는 내용</span><div>${this.quick().map((q,i)=>`<button type="button" data-q="${i}" class="${q.t==='in'?'pin':''}">${esc(q.desc)}${q.amt!=null?` <b>${q.t==='in'?'+':''}${won(q.amt)}</b>`:''}</button>`).join('')}</div></div>`:''}
+      ${isCur&&can?`<div class="pt-quick"><span class="pt-l">자주 쓰는 내용</span><div>${this.quick().filter(q=>q.t==='out').map((q,i)=>`<button type="button" data-q="${i}">${esc(q.desc)}${q.amt!=null?` <b>${won(q.amt)}</b>`:''}</button>`).join('')}</div></div>`:''}
       <div class="tw pt-tw"><table class="t pt-t"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th><button type="button" id="ptOrd" title="${this.desc1?'최근 것이 위에 있어요':'처음 것이 위에 있어요'}. 누르면 순서가 바뀌어요">날짜<span>${this.desc1?'▼':'▲'}</span></button></th><th>내용</th><th>금액</th><th>잔액</th><th class="pc" aria-label="고치기"></th></tr></thead><tbody>
         ${can&&ym<=cur?(this.E&&this.E.isNew?this.edHtml(this.E):`<tr class="addr"><td colspan="5"><button type="button" class="pt-add" id="ptAdd">＋ 새 줄 추가</button></td></tr>`):''}
         ${(L=>this.desc1?L.reverse():L)([`<tr class="carry"><td></td><td class="ds">${esc(carryLabel)}${c.manual&&first!=='petty_'+ym?` <small>직접 맞춤${gap?`. 계산한 금액 ${won(c.auto)}, 차이 ${gap>0?'+':'−'}${won(Math.abs(gap))}`:''}</small>`:''}</td><td></td><td class="n">${won(c.carry)}</td><td class="pc">${canCarry?this.pen('id="ptCarry"','시작 금액 고치기'):''}</td></tr>`,...c.rows.map(r=>this.E&&!this.E.isNew&&this.E.id===r.id?this.edHtml(this.E):`<tr data-r="${esc(r.id)}" class="${r.d===td?'todayrow':''} ${r.id===this.flash?'flash':''}"><td class="d wk${dowOf(r.d)}">${this.md(r.d)}<small>${DOW[dowOf(r.d)]}</small></td><td class="ds">${esc(r.desc||'')}</td><td class="n ${r.t==='in'?'pin':''}">${this.amt(r)}</td><td class="n rn ${r.run<0?'neg':''}">${won(r.run)}</td><td class="pc">${this.mine(r)?this.pen(`data-pen="${esc(r.id)}"`,`${this.md(r.d)} ${esc(r.desc||'')} 고치기`):''}</td></tr>`)]).join('')}
