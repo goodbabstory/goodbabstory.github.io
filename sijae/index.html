@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="시재 장부">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>if(/[?&]demo\b/.test(location.search))location.replace('demo.html'+location.search);</script>
 <style>:root{--bg:#eef1f7;--card:#fff;--ink:#1c2540;--sub:#7b859c;--line:#e3e8f1;--acc:#2f6bff;--acc2:#e8f0ff;--accink:#1d4ed8;--ok:#2f7d4f;--bad:#c0392b;--blue:#2c5d9b;--r:12px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
@@ -533,7 +534,7 @@ table.t.pt-t tr.flash td{animation:ptf 2.4s ease-out}@keyframes ptf{0%,40%{backg
 <script src="firebase-config.js"></script>
 <script>
 // 꽃밥마켓 시재 장부. 기록과 로그인 계정은 꽃밥워크와 같은 곳(Firebase flowerrice)을 씁니다.
-const APP_VER='1.0'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
+const APP_VER='1.1'; // 고칠 때마다 올리고 sw.js의 캐시 이름도 같은 숫자로 바꾸세요
 const DEMO=/[?&]demo\b/.test(location.search); // 체험판 (?demo): 진짜 기록과 이어지지 않고, 새로고침하면 처음으로 돌아가요
 const isPhone=()=>Math.min(innerWidth,(window.screen&&screen.width)||innerWidth)<=700; // 넓은 표가 그려지는 순간 innerWidth가 잠깐 커지는 기기가 있어 화면 크기도 함께 본다
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
